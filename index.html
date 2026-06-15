@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Flashcards Cinema</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Fredoka+One&family=Nunito:wght@400;700;800&display=swap');
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Nunito', sans-serif; background: #FF6B1A; min-height: 100vh; padding: 28px 16px 50px; user-select: none; -webkit-user-select: none; }
+  h1 { font-family: 'Fredoka One', cursive; color: white; font-size: clamp(2rem,6vw,3.2rem); text-align: center; line-height: 1.1; text-shadow: 3px 3px 0 rgba(0,0,0,0.18); margin-bottom: 6px; }
+  .subtitle { text-align: center; color: rgba(255,255,255,0.85); font-size: 0.95rem; font-weight: 700; letter-spacing: 1px; margin-bottom: 18px; }
+  .counter { display: block; text-align: center; color: white; font-size: 1rem; font-weight: 800; background: rgba(0,0,0,0.18); width: fit-content; margin: 0 auto 24px; padding: 5px 22px; border-radius: 50px; }
+  .card-area { display: flex; justify-content: center; margin-bottom: 28px; }
+
+  .card-wrapper {
+    width: min(360px, 88vw);
+    height: 500px;
+    cursor: pointer;
+    position: relative;
+  }
+
+  /* Frente e verso são divs separados, mostro/escondo com opacity+pointer-events */
+  .card-face {
+    position: absolute;
+    inset: 0;
+    border-radius: 26px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 36px 28px 60px;
+    overflow: hidden;
+    box-shadow: 0 16px 50px rgba(0,0,0,0.32);
+    transition: opacity 0.35s ease, transform 0.35s ease;
+  }
+
+  .card-front { opacity: 1; transform: scale(1); }
+  .card-back  { opacity: 0; transform: scale(0.96); pointer-events: none; }
+
+  .card-wrapper.flipped .card-front { opacity: 0; transform: scale(0.96); pointer-events: none; }
+  .card-wrapper.flipped .card-back  { opacity: 1; transform: scale(1); pointer-events: auto; }
+
+  .card-label { font-family: 'Fredoka One', cursive; font-size: 0.72rem; letter-spacing: 2.5px; text-transform: uppercase; color: rgba(255,255,255,0.7); margin-bottom: 20px; z-index: 2; }
+  .card-q { font-family: 'Fredoka One', cursive; font-size: clamp(1.25rem,4vw,1.65rem); line-height: 1.35; text-align: center; color: white; text-shadow: 1px 2px 5px rgba(0,0,0,0.15); z-index: 2; }
+  .card-a { font-family: 'Nunito', sans-serif; font-size: clamp(0.95rem,2.8vw,1.1rem); line-height: 1.6; text-align: center; color: white; font-weight: 700; z-index: 2; }
+  .flip-hint { position: absolute; bottom: 20px; font-size: 0.75rem; color: rgba(255,255,255,0.6); font-weight: 700; letter-spacing: 1px; z-index: 2; }
+  .deco { position: absolute; pointer-events: none; z-index: 1; opacity: 0.13; color: white; }
+
+  .nav { display: flex; justify-content: center; gap: 14px; margin-bottom: 22px; flex-wrap: wrap; }
+  button { font-family: 'Fredoka One', cursive; font-size: 1rem; letter-spacing: 1px; border: none; padding: 13px 28px; border-radius: 50px; cursor: pointer; box-shadow: 0 5px 0 rgba(0,0,0,0.2); transition: transform .12s, box-shadow .12s; -webkit-tap-highlight-color: transparent; }
+  button:active { transform: translateY(2px); box-shadow: 0 2px 0 rgba(0,0,0,0.18); }
+  #btnPrev { background: white; color: #FF6B1A; }
+  #btnFlip { background: #FFD600; color: #1a1a2e; }
+  #btnNext { background: #1a1a2e; color: white; }
+
+  .dots { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; padding: 0 16px; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; background: rgba(255,255,255,0.3); cursor: pointer; transition: background .2s, transform .2s; }
+  .dot.active { background: white; transform: scale(1.45); }
+  .dot.seen { background: rgba(255,255,255,0.62); }
+</style>
+</head>
+<body>
+
+<h1>Vamos<br>Estudar!</h1>
+<p class="subtitle">Cinema &amp; Representacao Filmica</p>
+<span class="counter" id="counter">Card 1 de 16</span>
+
+<div class="card-area">
+  <div class="card-wrapper" id="cardWrapper">
+    <div class="card-face card-front" id="cardFront">
+      <span class="card-label">Pergunta</span>
+      <p class="card-q" id="qText"></p>
+      <span class="flip-hint">toque para revelar</span>
+    </div>
+    <div class="card-face card-back" id="cardBack">
+      <span class="card-label">Resposta</span>
+      <p class="card-a" id="aText"></p>
+      <span class="flip-hint">toque para virar</span>
+    </div>
+  </div>
+</div>
+
+<div class="nav">
+  <button id="btnPrev">Anterior</button>
+  <button id="btnFlip">Virar</button>
+  <button id="btnNext">Proximo</button>
+</div>
+<div class="dots" id="dots"></div>
+
+<script>
+(function() {
+  var cards = [
+    { q: "Qual a teoria de Edgar Morin sobre o cinema?", a: "O cinema registra a realidade e a apresenta novamente ao publico, mas o significado da obra e construido pela interacao entre o filme e o espectador." },
+    { q: "Como a subjetividade aparece no cinema segundo Morin?", a: "Tanto na elaboracao do filme quanto na relacao entre espectador e obra, despertando percepcoes, emocoes, conhecimentos, suposicoes e expectativas." },
+    { q: "O documentario deixou de ser visto como um genero preso a definicao de verdade e passou a ser visto como...", a: "Uma diversidade de formatos e maneiras de escrita, retratando a realidade sem a preocupacao de sustentar um certificado de autenticidade." },
+    { q: "Qual a diferenca entre reality show e documentario?", a: "O reality show representa uma realidade selecionada e organizada; o documentario busca a desconstrucao do sujeito, mostrando que ele e complexo e diverso." },
+    { q: "Qual a conclusao do texto em relacao ao cinema?", a: "O cinema mistura realidade e imaginacao e continua existindo porque se adapta a novas tecnologias e formas de expressao." },
+    { q: "Por que se afirma que todo filme representa o irreal?", a: "Porque o que aparece na tela esta ausente no tempo e no espaco original." },
+    { q: "Qual a relacao entre ficcao e documentario na estetica cinematografica?", a: "Eles se complementam para construir a estetica do cinema." },
+    { q: "Por que o cinema e considerado uma estrutura plural?", a: "Porque engloba producao, consumo, habitos, criatividade e os valores simbolicos e imaginarios de uma sociedade." },
+    { q: "Qual o papel do cinema na sociedade contemporanea?", a: "Funciona como um produto de base que participa da psique, da consciencia e da experiencia dos individuos." },
+    { q: "Como a representacao filmica era entendida ate os anos 60?", a: "Como uma mediacao que permitia a realidade se apresentar sob a forma de imagem." },
+    { q: "O que defendia Rudolf Arnheim?", a: "A autonomia artistica do cinema." },
+    { q: "O que Andre Bazin e Siegfried Kracauer defendiam?", a: "O cinema-olho, focado na apreensao da experiencia ou do real." },
+    { q: "Qual a proposta de Christian Metz para o cinema?", a: "Transforma-lo em um objeto da semiologia, aproximando os estudos filmicos da linguistica." },
+    { q: "Quais sao os tres niveis da imagem filmica segundo Roland Barthes?", a: "Nivel informativo, nivel simbolico e nivel obtuso." },
+    { q: "Como Lyotard define a representacao no cinema?", a: "Como uma apresentacao das aparencias ou daquilo que esta em evidencia." },
+    { q: "O que e a imagem filmica para Lyotard?", a: "E compreendida como o duplo daquilo que se percebe na tela." }
+  ];
+
+  var palettes = [
+    ["#3A0CA3","#F72585"], ["#E63946","#4CC9F0"], ["#2DC653","#FF9F1C"],
+    ["#F72585","#3A0CA3"], ["#FF9F1C","#2DC653"], ["#118AB2","#EF476F"],
+    ["#7B2D8B","#FFD166"], ["#E63946","#06D6A0"], ["#073B4C","#FFD166"],
+    ["#06D6A0","#E63946"], ["#118AB2","#FF9F1C"], ["#EF476F","#3A0CA3"],
+    ["#FFD600","#2DC653"], ["#3A86FF","#FF006E"], ["#8338EC","#FB5607"],
+    ["#FF006E","#3A86FF"]
+  ];
+
+  var decoSymbols = ["*","+","o","x","#","@","~","^"];
+  var current = 0;
+  var flipped = false;
+  var seen = {};
+
+  var cardWrapper = document.getElementById("cardWrapper");
+  var cardFront   = document.getElementById("cardFront");
+  var cardBack    = document.getElementById("cardBack");
+  var qText       = document.getElementById("qText");
+  var aText       = document.getElementById("aText");
+  var counter     = document.getElementById("counter");
+  var dotsEl      = document.getElementById("dots");
+
+  function randBetween(a, b) { return Math.random() * (b - a) + a; }
+
+  function buildDecos(el) {
+    var old = el.querySelectorAll(".deco");
+    for (var i = 0; i < old.length; i++) { old[i].remove(); }
+    for (var j = 0; j < 7; j++) {
+      var span = document.createElement("span");
+      span.className = "deco";
+      span.textContent = decoSymbols[Math.floor(Math.random() * decoSymbols.length)];
+      span.style.top = randBetween(2, 85) + "%";
+      span.style.left = randBetween(2, 82) + "%";
+      span.style.fontSize = randBetween(30, 72) + "px";
+      span.style.transform = "rotate(" + randBetween(0, 360) + "deg)";
+      el.appendChild(span);
+    }
+  }
+
+  function render() {
+    var c = cards[current];
+    var p = palettes[current % palettes.length];
+
+    cardFront.style.background = p[0];
+    cardBack.style.background  = p[1];
+    qText.textContent = c.q;
+    aText.textContent = c.a;
+
+    buildDecos(cardFront);
+    buildDecos(cardBack);
+
+    counter.textContent = "Card " + (current + 1) + " de " + cards.length;
+
+    flipped = false;
+    cardWrapper.classList.remove("flipped");
+
+    seen[current] = true;
+    renderDots();
+  }
+
+  function doFlip() {
+    flipped = !flipped;
+    if (flipped) {
+      cardWrapper.classList.add("flipped");
+    } else {
+      cardWrapper.classList.remove("flipped");
+    }
+  }
+
+  function renderDots() {
+    dotsEl.innerHTML = "";
+    for (var i = 0; i < cards.length; i++) {
+      (function(idx) {
+        var d = document.createElement("div");
+        d.className = "dot" + (idx === current ? " active" : (seen[idx] ? " seen" : ""));
+        d.addEventListener("click", function() { current = idx; render(); });
+        dotsEl.appendChild(d);
+      })(i);
+    }
+  }
+
+  cardWrapper.addEventListener("click", doFlip);
+  document.getElementById("btnFlip").addEventListener("click", function(e) { e.stopPropagation(); doFlip(); });
+  document.getElementById("btnPrev").addEventListener("click", function(e) { e.stopPropagation(); if (current > 0) { current--; render(); } });
+  document.getElementById("btnNext").addEventListener("click", function(e) { e.stopPropagation(); if (current < cards.length - 1) { current++; render(); } });
+
+  document.addEventListener("keydown", function(e) {
+    if (e.key === "ArrowRight") { if (current < cards.length - 1) { current++; render(); } }
+    if (e.key === "ArrowLeft")  { if (current > 0) { current--; render(); } }
+    if (e.key === " ") { e.preventDefault(); doFlip(); }
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>
